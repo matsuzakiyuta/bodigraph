@@ -1,8 +1,21 @@
+import HealthKit
 import SwiftUI
 
 struct ContentView: View {
+    @Environment(\.scenePhase) private var scenePhase
+
     @State private var showingRecordEntry = false
     @State private var showingGoalSettings = false
+    @State private var isHealthDataAvailable = false
+    @State private var isRequestingHealthAccess = false
+    @State private var hasRequestedReadAccess = false
+    @State private var healthRequestError: String?
+    @State private var bodyMassWriteStatus: HKAuthorizationStatus = .notDetermined
+    @State private var bodyFatWriteStatus: HKAuthorizationStatus = .notDetermined
+
+    private let healthStore = HKHealthStore()
+    private let bodyMassType = HKQuantityType(.bodyMass)
+    private let bodyFatType = HKQuantityType(.bodyFatPercentage)
 
     var body: some View {
         NavigationStack {
@@ -22,6 +35,8 @@ struct ContentView: View {
                     .controlSize(.large)
                     .frame(maxWidth: .infinity)
 
+                    healthAccessSection
+
                     ContentUnavailableView(
                         "まだ記録がありません",
                         systemImage: "chart.xyaxis.line",
@@ -39,6 +54,101 @@ struct ContentView: View {
             .sheet(isPresented: $showingGoalSettings) {
                 GoalSettingsView()
             }
+            .onAppear(perform: refreshHealthAccessStatus)
+            .onChange(of: scenePhase) { _, newPhase in
+                if newPhase == .active {
+                    refreshHealthAccessStatus()
+                }
+            }
+        }
+    }
+
+    private var healthAccessSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("ヘルスケア")
+                .font(.headline)
+
+            Button("ヘルスケアと連携", systemImage: "heart.text.square") {
+                Task { await requestHealthAccess() }
+            }
+            .buttonStyle(.bordered)
+            .disabled(!isHealthDataAvailable || isRequestingHealthAccess)
+
+            if !isHealthDataAvailable {
+                Text("この端末ではヘルスケアを利用できません。")
+            } else {
+                if isRequestingHealthAccess {
+                    ProgressView("権限を確認しています")
+                }
+
+                LabeledContent("体重の書き込み", value: writeStatusText(bodyMassWriteStatus))
+                LabeledContent("体脂肪率の書き込み", value: writeStatusText(bodyFatWriteStatus))
+
+                if bodyMassWriteStatus == .sharingDenied || bodyFatWriteStatus == .sharingDenied {
+                    Text("書き込み権限はヘルスケアアプリまたは設定で確認・変更できます。")
+                }
+
+                Text(hasRequestedReadAccess
+                     ? "体重・体脂肪率の読み取り許可を要求済みです。許可内容はヘルスケアで確認してください。"
+                     : "体重・体脂肪率の読み取り許可は連携ボタンから要求できます。現在の許可内容はヘルスケアで確認してください。")
+            }
+
+            if let healthRequestError {
+                Text(healthRequestError)
+                    .foregroundStyle(.red)
+
+                if isHealthDataAvailable {
+                    Button("再試行") {
+                        Task { await requestHealthAccess() }
+                    }
+                    .disabled(isRequestingHealthAccess)
+                }
+            }
+        }
+        .font(.subheadline)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func writeStatusText(_ status: HKAuthorizationStatus) -> String {
+        switch status {
+        case .sharingAuthorized: "許可"
+        case .sharingDenied: "拒否"
+        case .notDetermined: "未選択"
+        @unknown default: "確認できません"
+        }
+    }
+
+    private func refreshHealthAccessStatus() {
+        isHealthDataAvailable = HKHealthStore.isHealthDataAvailable()
+        guard isHealthDataAvailable else { return }
+
+        bodyMassWriteStatus = healthStore.authorizationStatus(for: bodyMassType)
+        bodyFatWriteStatus = healthStore.authorizationStatus(for: bodyFatType)
+    }
+
+    @MainActor
+    private func requestHealthAccess() async {
+        guard !isRequestingHealthAccess else { return }
+        refreshHealthAccessStatus()
+        guard isHealthDataAvailable else { return }
+
+        isRequestingHealthAccess = true
+        healthRequestError = nil
+        defer {
+            refreshHealthAccessStatus()
+            isRequestingHealthAccess = false
+        }
+
+        do {
+            try await healthStore.requestAuthorization(
+                toShare: [bodyMassType, bodyFatType],
+                read: [bodyMassType, bodyFatType]
+            )
+            hasRequestedReadAccess = true
+        } catch {
+            healthRequestError = "権限の要求に失敗しました。もう一度お試しください。\n\(error.localizedDescription)"
         }
     }
 }

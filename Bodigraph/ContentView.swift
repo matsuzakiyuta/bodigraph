@@ -16,9 +16,14 @@ struct ContentView: View {
     @State private var hasLoadedBodyMass = false
     @State private var isLoadingBodyMass = false
     @State private var bodyMassLoadError: String?
+    @State private var bodyFatRecords: [BodyFatRecord] = []
+    @State private var hasLoadedBodyFat = false
+    @State private var isLoadingBodyFat = false
+    @State private var bodyFatLoadError: String?
 
     private let healthStore = HKHealthStore()
     private let bodyMassReader = BodyMassReader()
+    private let bodyFatReader = BodyFatReader()
     private let bodyMassType = HKQuantityType(.bodyMass)
     private let bodyFatType = HKQuantityType(.bodyFatPercentage)
 
@@ -42,8 +47,9 @@ struct ContentView: View {
 
                     healthAccessSection
                     bodyMassSection
+                    bodyFatSection
 
-                    if bodyMassRecords.isEmpty {
+                    if bodyMassRecords.isEmpty && bodyFatRecords.isEmpty {
                         ContentUnavailableView(
                             "まだ記録がありません",
                             systemImage: "chart.xyaxis.line",
@@ -68,6 +74,9 @@ struct ContentView: View {
                     refreshHealthAccessStatus()
                     if hasLoadedBodyMass && !isRequestingHealthAccess {
                         Task { await loadBodyMass() }
+                    }
+                    if hasLoadedBodyFat && !isRequestingHealthAccess {
+                        Task { await loadBodyFat() }
                     }
                 }
             }
@@ -155,6 +164,39 @@ struct ContentView: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
     }
 
+    private var bodyFatSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("体脂肪率記録")
+                .font(.headline)
+
+            Button("体脂肪率を読み込む", systemImage: "arrow.clockwise") {
+                Task { await loadBodyFat() }
+            }
+            .buttonStyle(.bordered)
+            .disabled(!isHealthDataAvailable || isLoadingBodyFat || isRequestingHealthAccess)
+
+            if isLoadingBodyFat {
+                ProgressView("体脂肪率を読み込んでいます")
+            } else if let bodyFatLoadError {
+                Text(bodyFatLoadError)
+                    .foregroundStyle(.red)
+            } else if hasLoadedBodyFat {
+                Text("読み込んだ体脂肪率記録: \(bodyFatRecords.count)件")
+
+                if let latest = bodyFatRecords.last {
+                    Text("最新: \(latest.percentage.formatted(.number.precision(.fractionLength(0...2))))％ · \(latest.date.formatted(date: .abbreviated, time: .shortened))")
+                    Text("記録元: \(latest.sourceName)")
+                } else {
+                    Text("読み込める体脂肪率記録がありません。読み取り権限はヘルスケアで確認できます。")
+                }
+            }
+        }
+        .font(.subheadline)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+    }
+
     private func writeStatusText(_ status: HKAuthorizationStatus) -> String {
         switch status {
         case .sharingAuthorized: "許可"
@@ -192,6 +234,7 @@ struct ContentView: View {
             )
             hasRequestedReadAccess = true
             await loadBodyMass()
+            await loadBodyFat()
         } catch {
             healthRequestError = "権限の要求に失敗しました。もう一度お試しください。\n\(error.localizedDescription)"
         }
@@ -209,6 +252,21 @@ struct ContentView: View {
             hasLoadedBodyMass = true
         } catch {
             bodyMassLoadError = "体重を読み込めませんでした。もう一度お試しください。\n\(error.localizedDescription)"
+        }
+    }
+
+    @MainActor
+    private func loadBodyFat() async {
+        guard !isLoadingBodyFat else { return }
+        isLoadingBodyFat = true
+        bodyFatLoadError = nil
+        defer { isLoadingBodyFat = false }
+
+        do {
+            bodyFatRecords = try await bodyFatReader.load()
+            hasLoadedBodyFat = true
+        } catch {
+            bodyFatLoadError = "体脂肪率を読み込めませんでした。もう一度お試しください。\n\(error.localizedDescription)"
         }
     }
 }

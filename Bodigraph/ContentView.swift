@@ -12,8 +12,13 @@ struct ContentView: View {
     @State private var healthRequestError: String?
     @State private var bodyMassWriteStatus: HKAuthorizationStatus = .notDetermined
     @State private var bodyFatWriteStatus: HKAuthorizationStatus = .notDetermined
+    @State private var bodyMassRecords: [BodyMassRecord] = []
+    @State private var hasLoadedBodyMass = false
+    @State private var isLoadingBodyMass = false
+    @State private var bodyMassLoadError: String?
 
     private let healthStore = HKHealthStore()
+    private let bodyMassReader = BodyMassReader()
     private let bodyMassType = HKQuantityType(.bodyMass)
     private let bodyFatType = HKQuantityType(.bodyFatPercentage)
 
@@ -36,13 +41,16 @@ struct ContentView: View {
                     .frame(maxWidth: .infinity)
 
                     healthAccessSection
+                    bodyMassSection
 
-                    ContentUnavailableView(
-                        "まだ記録がありません",
-                        systemImage: "chart.xyaxis.line",
-                        description: Text("体重と体脂肪率を記録すると、ここで変化を確認できます")
-                    )
-                    .frame(maxWidth: .infinity)
+                    if bodyMassRecords.isEmpty {
+                        ContentUnavailableView(
+                            "まだ記録がありません",
+                            systemImage: "chart.xyaxis.line",
+                            description: Text("体重と体脂肪率を記録すると、ここで変化を確認できます")
+                        )
+                        .frame(maxWidth: .infinity)
+                    }
                 }
                 .padding(20)
                 .frame(maxWidth: .infinity)
@@ -58,6 +66,9 @@ struct ContentView: View {
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .active {
                     refreshHealthAccessStatus()
+                    if hasLoadedBodyMass && !isRequestingHealthAccess {
+                        Task { await loadBodyMass() }
+                    }
                 }
             }
         }
@@ -111,6 +122,39 @@ struct ContentView: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
     }
 
+    private var bodyMassSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("体重記録")
+                .font(.headline)
+
+            Button("体重を読み込む", systemImage: "arrow.clockwise") {
+                Task { await loadBodyMass() }
+            }
+            .buttonStyle(.bordered)
+            .disabled(!isHealthDataAvailable || isLoadingBodyMass || isRequestingHealthAccess)
+
+            if isLoadingBodyMass {
+                ProgressView("体重を読み込んでいます")
+            } else if let bodyMassLoadError {
+                Text(bodyMassLoadError)
+                    .foregroundStyle(.red)
+            } else if hasLoadedBodyMass {
+                Text("読み込んだ体重記録: \(bodyMassRecords.count)件")
+
+                if let latest = bodyMassRecords.last {
+                    Text("最新: \(latest.kilograms.formatted(.number.precision(.fractionLength(0...2)))) kg · \(latest.date.formatted(date: .abbreviated, time: .shortened))")
+                    Text("記録元: \(latest.sourceName)")
+                } else {
+                    Text("読み込める体重記録がありません。読み取り権限はヘルスケアで確認できます。")
+                }
+            }
+        }
+        .font(.subheadline)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+    }
+
     private func writeStatusText(_ status: HKAuthorizationStatus) -> String {
         switch status {
         case .sharingAuthorized: "許可"
@@ -147,8 +191,24 @@ struct ContentView: View {
                 read: [bodyMassType, bodyFatType]
             )
             hasRequestedReadAccess = true
+            await loadBodyMass()
         } catch {
             healthRequestError = "権限の要求に失敗しました。もう一度お試しください。\n\(error.localizedDescription)"
+        }
+    }
+
+    @MainActor
+    private func loadBodyMass() async {
+        guard !isLoadingBodyMass else { return }
+        isLoadingBodyMass = true
+        bodyMassLoadError = nil
+        defer { isLoadingBodyMass = false }
+
+        do {
+            bodyMassRecords = try await bodyMassReader.load()
+            hasLoadedBodyMass = true
+        } catch {
+            bodyMassLoadError = "体重を読み込めませんでした。もう一度お試しください。\n\(error.localizedDescription)"
         }
     }
 }

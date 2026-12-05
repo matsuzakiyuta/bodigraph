@@ -15,6 +15,8 @@
 		A10000000000000000000017 /* BodyMassReaderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000029 /* BodyMassReaderTests.swift */; };
 		A10000000000000000000018 /* BodyFatReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002A /* BodyFatReader.swift */; };
 		A10000000000000000000019 /* BodyFatReaderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002B /* BodyFatReaderTests.swift */; };
+		A1000000000000000000001A /* HealthRecordsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002C /* HealthRecordsStore.swift */; };
+		A1000000000000000000001B /* HealthRecordsStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002D /* HealthRecordsStoreTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -31,6 +33,8 @@
 		A10000000000000000000029 /* BodyMassReaderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyMassReaderTests.swift; sourceTree = "<group>"; };
 		A1000000000000000000002A /* BodyFatReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyFatReader.swift; sourceTree = "<group>"; };
 		A1000000000000000000002B /* BodyFatReaderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyFatReaderTests.swift; sourceTree = "<group>"; };
+		A1000000000000000000002C /* HealthRecordsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthRecordsStore.swift; sourceTree = "<group>"; };
+		A1000000000000000000002D /* HealthRecordsStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthRecordsStoreTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -57,6 +61,7 @@
 				A10000000000000000000024 /* GoalSettingsView.swift */,
 				A10000000000000000000028 /* BodyMassReader.swift */,
 				A1000000000000000000002A /* BodyFatReader.swift */,
+				A1000000000000000000002C /* HealthRecordsStore.swift */,
 				A10000000000000000000027 /* Signing.xcconfig */,
 				A10000000000000000000025 /* Bodigraph.entitlements */,
 			);
@@ -65,7 +70,7 @@
 		};
 		A10000000000000000000044 /* BodigraphTests */ = {
 			isa = PBXGroup;
-			children = (A10000000000000000000029 /* BodyMassReaderTests.swift */, A1000000000000000000002B /* BodyFatReaderTests.swift */);
+			children = (A10000000000000000000029 /* BodyMassReaderTests.swift */, A1000000000000000000002B /* BodyFatReaderTests.swift */, A1000000000000000000002D /* HealthRecordsStoreTests.swift */);
 			path = BodigraphTests;
 			sourceTree = "<group>";
 		};
@@ -163,10 +168,11 @@
 				A10000000000000000000014 /* GoalSettingsView.swift in Sources */,
 				A10000000000000000000016 /* BodyMassReader.swift in Sources */,
 				A10000000000000000000018 /* BodyFatReader.swift in Sources */,
+				A1000000000000000000001A /* HealthRecordsStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		A10000000000000000000073 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000017 /* BodyMassReaderTests.swift in Sources */, A10000000000000000000019 /* BodyFatReaderTests.swift in Sources */); runOnlyForDeploymentPostprocessing = 0; };
+		A10000000000000000000073 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000017 /* BodyMassReaderTests.swift in Sources */, A10000000000000000000019 /* BodyFatReaderTests.swift in Sources */, A1000000000000000000001B /* HealthRecordsStoreTests.swift in Sources */); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */

@@ -10,11 +10,13 @@ struct ContentView: View {
     @State private var isRequestingHealthAccess = false
     @State private var hasRequestedReadAccess = false
     @State private var healthRequestError: String?
+    @State private var postSaveNotice: String?
     @State private var bodyMassWriteStatus: HKAuthorizationStatus = .notDetermined
     @State private var bodyFatWriteStatus: HKAuthorizationStatus = .notDetermined
     @StateObject private var recordsStore = HealthRecordsStore()
 
     private let healthStore = HKHealthStore()
+    private let recordWriter = HealthRecordWriter()
     private let bodyMassType = HKQuantityType(.bodyMass)
     private let bodyFatType = HKQuantityType(.bodyFatPercentage)
 
@@ -37,6 +39,18 @@ struct ContentView: View {
                     .frame(maxWidth: .infinity)
 
                     healthAccessSection
+                    if let postSaveNotice {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(postSaveNotice)
+                            Button("表示を再読み込み") {
+                                Task { await refreshDisplayAndClearNotice() }
+                            }
+                        }
+                        .font(.subheadline)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(16)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    }
                     bodyMassSection
                     bodyFatSection
 
@@ -56,20 +70,22 @@ struct ContentView: View {
             }
             .navigationTitle("Bodigraph")
             .sheet(isPresented: $showingRecordEntry) {
-                RecordEntryView()
+                RecordEntryView { values in
+                    try await saveRecord(values)
+                }
             }
             .sheet(isPresented: $showingGoalSettings) {
                 GoalSettingsView()
             }
             .onAppear(perform: refreshHealthAccessStatus)
             .task {
-                await recordsStore.refreshAll()
+                await refreshDisplayAndClearNotice()
             }
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .active {
                     refreshHealthAccessStatus()
                     if !isRequestingHealthAccess {
-                        Task { await recordsStore.refreshAll() }
+                        Task { await refreshDisplayAndClearNotice() }
                     }
                 }
             }
@@ -212,6 +228,32 @@ struct ContentView: View {
     }
 
     @MainActor
+    private func saveRecord(_ values: RecordEntryValues) async throws {
+        let workflow = RecordSaveWorkflow(
+            save: { try await recordWriter.save($0) },
+            refresh: {
+                await recordsStore.refreshAll()
+                return recordsStore.bodyMassLoadError == nil && recordsStore.bodyFatLoadError == nil
+            }
+        )
+
+        switch try await workflow.run(values) {
+        case .savedAndRefreshed:
+            postSaveNotice = nil
+        case .savedRefreshFailed:
+            postSaveNotice = "ヘルスケアへの保存は完了しましたが、表示を更新できませんでした。再保存せず、表示を再読み込みしてください。"
+        }
+    }
+
+    @MainActor
+    private func refreshDisplayAndClearNotice() async {
+        await recordsStore.refreshAll()
+        if recordsStore.bodyMassLoadError == nil && recordsStore.bodyFatLoadError == nil {
+            postSaveNotice = nil
+        }
+    }
+
+    @MainActor
     private func requestHealthAccess() async {
         guard !isRequestingHealthAccess else { return }
         refreshHealthAccessStatus()
@@ -230,7 +272,7 @@ struct ContentView: View {
                 read: [bodyMassType, bodyFatType]
             )
             hasRequestedReadAccess = true
-            await recordsStore.refreshAll()
+            await refreshDisplayAndClearNotice()
         } catch {
             healthRequestError = "権限の要求に失敗しました。もう一度お試しください。\n\(error.localizedDescription)"
         }
